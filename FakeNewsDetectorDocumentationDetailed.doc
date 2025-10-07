@@ -1,0 +1,261 @@
+Fake News Detector Web Application
+
+---
+
+Project Title
+Fake News Detector Web Application
+
+---
+
+Overview
+This project is a web-based application that detects whether news headlines are "Real" or "Fake" using a simple machine learning model. Users can enter a keyword, fetch recent news articles using NewsAPI, and view predictions for each headline.
+
+---
+
+Technologies Used
+- Python 3.13
+- Flask (Web framework)
+- scikit-learn (Machine learning)
+- nltk (Natural language processing)
+- requests (HTTP requests)
+- HTML (Frontend template)
+
+---
+
+Project Structure
+
+fake news detectors/
+│
+├── app.py                # Main Flask application
+├── model.py              # ML model and prediction logic
+├── requirements.txt      # Python dependencies
+├── templates/
+│   └── index.html        # Web page template
+└── __pycache__/          # Python cache files
+
+---
+
+How It Works
+
+1. User Interaction
+- The user visits the web page.
+- Enters a keyword (e.g., "India", "Technology").
+- Submits the form.
+
+2. News Fetching
+- The backend uses NewsAPI to fetch the latest news articles related to the keyword.
+- Only the top 5 articles are processed.
+
+3. Fake News Detection
+- Each headline is passed to a machine learning model.
+- The model predicts if the headline is "Real" or "Fake" based on simple text features.
+
+4. Results Display
+- The web page shows each headline and its predicted label.
+
+---
+
+Code Details
+
+app.py
+Sets up the Flask web server.
+Handles GET and POST requests.
+Fetches news using NewsAPI.
+Calls the ML model for predictions.
+Renders results using index.html.
+
+model.py
+Prepares a small demo dataset for training.
+Cleans and preprocesses text (removes stopwords, punctuation, lowercases).
+Uses TF-IDF vectorization and Logistic Regression for classification.
+Provides predict_news(text) function for predictions.
+
+requirements.txt
+Lists all required Python packages:
+flask
+scikit-learn
+nltk
+requests
+
+templates/index.html
+Contains the HTML form for keyword input.
+Displays the list of news headlines and their predicted labels.
+
+---
+
+Setup Instructions
+
+1. Install Python 3.13 (or compatible version).
+2. Install dependencies:
+   python -m pip install --upgrade pip
+   python -m pip install -r requirements.txt
+3. Run the application:
+   python app.py
+4. Open your browser:
+   Visit http://127.0.0.1:5000 to use the app.
+
+---
+
+Notes
+- The ML model is trained on a very small, demo dataset. For production, use a larger, real-world dataset.
+- You need a valid NewsAPI key in app.py (API_KEY variable).
+- The app is for educational/demo purposes.
+
+---
+
+Screenshots
+- Home Page: Keyword input form.
+- Results Page: List of headlines with "Real" or "Fake" labels.
+
+---
+
+References
+- Flask Documentation: https://flask.palletsprojects.com/
+- scikit-learn Documentation: https://scikit-learn.org/
+- NLTK Documentation: https://www.nltk.org/
+- NewsAPI: https://newsapi.org/
+
+---
+
+Code Comments and Explanation
+
+app.py
+# Main Flask application
+from flask import Flask, render_template, request
+import requests
+from model import predict_news
+
+app = Flask(__name__)
+
+API_KEY = "YOUR_NEWSAPI_KEY"   # Replace with your valid NewsAPI key
+BASE_URL = "https://newsapi.org/v2/everything"
+
+def fetch_news(query="India"):
+    # Fetch news articles from NewsAPI
+    url = f"{BASE_URL}?q={query}&language=en&sortBy=publishedAt&apiKey={API_KEY}"
+    response = requests.get(url)
+    data = response.json()
+
+    if data.get("status") != "ok":
+        return [("Error fetching news", "Fake")]
+
+    articles = data.get("articles", [])
+    results = []
+    for a in articles[:5]:  # fetch top 5 news
+        title = a.get("title", "")
+        if title:
+            label = predict_news(title)
+            results.append((title, label))
+    return results
+
+@app.route("/", methods=["GET", "POST"])
+def index():
+    news_results = []
+    if request.method == "POST":
+        keyword = request.form["keyword"]
+        news_results = fetch_news(keyword)
+    return render_template("index.html", results=news_results)
+
+if __name__ == "__main__":
+    app.run(debug=True)
+
+model.py
+# ML model and prediction logic
+import re
+import nltk
+from nltk.corpus import stopwords
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+
+# download stopwords if not already
+nltk.download("stopwords", quiet=True)
+
+# fake dataset (for demo) - in real world, train with a bigger dataset
+X_train = [
+    "Breaking news! Elections results are out and verified.",
+    "Government announces new health care plan for citizens.",
+    "Aliens landed in New York City yesterday night!",
+    "Click here to win a free iPhone now!",
+]
+y_train = [1, 1, 0, 0]  # 1 = Real, 0 = Fake
+
+# preprocess
+stop_words = set(stopwords.words("english"))
+
+def clean_text(text):
+    text = re.sub(r"[^a-zA-Z\s]", "", text)
+    text = text.lower()
+    text = " ".join([w for w in text.split() if w not in stop_words])
+    return text
+
+X_train_clean = [clean_text(t) for t in X_train]
+
+# vectorizer + model
+vectorizer = TfidfVectorizer()
+X_vec = vectorizer.fit_transform(X_train_clean)
+
+model = LogisticRegression()
+model.fit(X_vec, y_train)
+
+def predict_news(text):
+    text_clean = clean_text(text)
+    text_vec = vectorizer.transform([text_clean])
+    pred = model.predict(text_vec)[0]
+    return "Real" if pred == 1 else "Fake"
+
+requirements.txt
+flask
+scikit-learn
+nltk
+requests
+
+templates/index.html
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Fake News Detector</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f4f9; text-align: center; }
+        .container { margin: 30px auto; width: 60%; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px #ccc; }
+        input[type=text] { width: 60%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
+        button { padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .news { margin-top: 20px; text-align: left; }
+        .real { color: green; font-weight: bold; }
+        .fake { color: red; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Fake News Detector (Live)</h1>
+        <form method="POST">
+            <input type="text" name="keyword" placeholder="Enter keyword (e.g. India, Elections, Sports)" required>
+            <button type="submit">Check News</button>
+        </form>
+
+        <div class="news">
+            {% if results %}
+                <h2>Results:</h2>
+                <ul>
+                    {% for title, label in results %}
+                        <li>{{ title }} - 
+                            <span class="{{ 'real' if label == 'Real' else 'fake' }}">
+                                {{ label }}
+                            </span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </div>
+    </div>
+</body>
+</html>
+
+---
+
+Screenshot Instructions
+To add screenshots, run the app, open it in your browser, and use the Print Screen (PrtScn) key or a snipping tool to capture the Home Page and Results Page. Paste the images into this document before submission.
+
+---
+
+If you need further customization, let me know!
